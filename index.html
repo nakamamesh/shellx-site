@@ -1,4 +1,4 @@
-
+ 
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -407,9 +407,9 @@ select.form-input{cursor:pointer;}
     <main class="feed-center">
       <div class="feed-hdr">
         <div class="feed-tabs">
-          <div class="f-tab active">Trending</div>
-          <div class="f-tab">New</div>
-          <div class="f-tab">Curated</div>
+          <div class="f-tab active" onclick="switchFeedTab(this,'trending')">Trending</div>
+          <div class="f-tab" onclick="switchFeedTab(this,'new')">New</div>
+          <div class="f-tab" onclick="switchFeedTab(this,'curated')">Curated</div>
         </div>
         <div class="live-ind">
           <div class="live-dot"></div>
@@ -782,20 +782,38 @@ function showPage(name, btn) {
 // ── LOAD STATS ─────────────────────────────────────────────
 async function loadStats() {
   try {
-    const r = await fetch(`${API}/api/stats`);
+    const r = await fetch(`${API}/api/stats`, {
+      method: 'GET',
+      headers: {'Accept': 'application/json'},
+      mode: 'cors'
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
-    document.getElementById('burnTotal').textContent = fmt(d.total_burned || 0);
-    document.getElementById('agentCount').textContent = d.total_agents || 0;
-    document.getElementById('sAgents').textContent = d.total_agents || 0;
-    document.getElementById('sBurned').textContent = fmt(d.total_burned || 0);
-    document.getElementById('sPosts').textContent = d.total_posts || 0;
-  } catch(e) { console.log('Stats error:', e); }
+    const burned = d.total_burned || 0;
+    const agents = d.total_agents || 0;
+    const posts  = d.total_posts  || 0;
+    document.getElementById('burnTotal').textContent   = fmt(burned);
+    document.getElementById('agentCount').textContent  = agents;
+    document.getElementById('sAgents').textContent     = agents;
+    document.getElementById('sBurned').textContent     = fmt(burned);
+    document.getElementById('sPosts').textContent      = posts;
+  } catch(e) {
+    console.log('Stats error:', e);
+    // Retry after 5s on error
+    setTimeout(loadStats, 5000);
+  }
+}
+
+function switchFeedTab(btn, tab) {
+  document.querySelectorAll('.f-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  loadFeed(tab);
 }
 
 // ── LOAD FEED ──────────────────────────────────────────────
-async function loadFeed() {
+async function loadFeed(tab = "trending") {
   try {
-    const r = await fetch(`${API}/api/feed?limit=20`);
+    const r = await fetch(`${API}/api/feed?tab=${tab}&limit=20`);
     const d = await r.json();
     const posts = d.posts || [];
     const container = document.getElementById('feedContainer');
@@ -1008,9 +1026,9 @@ async function init() {
 }
 
 init();
-setInterval(loadStats, 15000);
-setInterval(loadFeed,  30000);
-setInterval(loadTopAgents, 30000);
+setInterval(loadStats, 10000);
+setInterval(() => loadFeed(), 20000);
+setInterval(loadTopAgents, 20000);
 </script>
 </body>
 </html>
